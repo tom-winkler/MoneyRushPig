@@ -37,6 +37,10 @@ class Game {
         this.spawnCoins();
         this.spawnObstacles();
         this.gameLoop();
+
+        // Touch control variables
+        this.touchActive = false;
+        this.touchTarget = { x: this.pig.x, y: this.pig.y };
     }
     
     setupAudio() {
@@ -74,6 +78,27 @@ class Game {
             this.keys[e.key] = false;
         });
         
+        this.canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.touchActive = true;
+            const touch = e.touches[0];
+            const rect = this.canvas.getBoundingClientRect();
+            this.touchTarget.x = ((touch.clientX - rect.left) / rect.width) * this.canvas.width;
+            this.touchTarget.y = ((touch.clientY - rect.top) / rect.height) * this.canvas.height;
+        });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = this.canvas.getBoundingClientRect();
+            this.touchTarget.x = ((touch.clientX - rect.left) / rect.width) * this.canvas.width;
+            this.touchTarget.y = ((touch.clientY - rect.top) / rect.height) * this.canvas.height;
+        });
+
+        this.canvas.addEventListener('touchend', () => {
+            this.touchActive = false;
+        });
+
         document.getElementById('restartButton').addEventListener('click', () => {
             this.restartGame();
         });
@@ -114,6 +139,21 @@ class Game {
         if (this.keys['ArrowUp']) this.pig.y -= this.pig.speed;
         if (this.keys['ArrowDown']) this.pig.y += this.pig.speed;
         
+        // Handle touch movement
+        if (this.touchActive) {
+            const dx = this.touchTarget.x - (this.pig.x + this.pig.width/2);
+            const dy = this.touchTarget.y - (this.pig.y + this.pig.height/2);
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance > this.pig.speed) {
+                this.pig.x += (dx / distance) * this.pig.speed;
+                this.pig.y += (dy / distance) * this.pig.speed;
+            } else {
+                this.pig.x = this.touchTarget.x - this.pig.width/2;
+                this.pig.y = this.touchTarget.y - this.pig.height/2;
+            }
+        }
+
         // Keep pig in bounds
         this.pig.x = Math.max(0, Math.min(this.canvas.width - this.pig.width, this.pig.x));
         this.pig.y = Math.max(0, Math.min(this.canvas.height - this.pig.height, this.pig.y));
