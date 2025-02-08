@@ -1,0 +1,27 @@
+body {
+    background-color: var(--bs-dark);
+    color: var(--bs-light);
+}
+
+#gameCanvas {
+    background-color: var(--bs-dark);
+    border: 2px solid var(--bs-primary);
+    max-width: 100%;
+    height: auto;
+}
+
+.score-container {
+    font-size: 1.5em;
+    color: var(--bs-info);
+}
+
+#gameOver {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: rgba(0, 0, 0, 0.8);
+    padding: 2rem;
+    border-radius: 10px;
+    text-align: center;
+}

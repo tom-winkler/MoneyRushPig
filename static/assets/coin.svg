@@ -1,0 +1,4 @@
+<svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="15" cy="15" r="14" fill="#ffd700"/>
+    <text x="15" y="20" text-anchor="middle" fill="#b8860b" font-size="16">$</text>
+</svg>
