@@ -4,6 +4,8 @@ class Game {
         this.ctx = this.canvas.getContext('2d');
         this.score = 0;
         this.gameOver = false;
+        this.coinsCollected = 0;  // Track coins collected this session
+        this.userItems = [];      // Purchased items from shop
         
         // Game objects
         this.pig = {
@@ -102,6 +104,10 @@ class Game {
         document.getElementById('restartButton').addEventListener('click', () => {
             this.restartGame();
         });
+        
+        document.getElementById('saveCoinsButton').addEventListener('click', () => {
+            this.saveCoins();
+        });
     }
     
     spawnCoins() {
@@ -180,7 +186,10 @@ class Game {
         // Check coin collisions
         this.coins = this.coins.filter(coin => {
             if (this.checkCollision(this.pig, coin)) {
-                this.score += 10;
+                // Check for double coins ability
+                const coinValue = this.hasAbility('2') ? 20 : 10;
+                this.score += coinValue;
+                this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
                 this.playCoinSound();
                 return false;
@@ -233,11 +242,68 @@ class Game {
         this.pig.x = this.canvas.width / 2;
         this.pig.y = this.canvas.height / 2;
         
+        // Reset pig speed and reload items
+        this.pig.speed = 5;
+        
         this.coins = [];
         this.obstacles = [];
         
         this.spawnCoins();
         this.spawnObstacles();
+        
+        // Load user items when game starts
+        this.loadUserItems();
+    }
+    
+    async loadUserItems() {
+        try {
+            const response = await fetch('/get_user_items');
+            const data = await response.json();
+            this.userItems = data.items || [];
+            
+            // Apply any speed boost effects
+            const speedBoost = this.userItems.find(item => item.type === 'boost');
+            if (speedBoost) {
+                this.pig.speed = Math.floor(this.pig.speed * parseFloat(speedBoost.effect));
+            }
+        } catch (error) {
+            console.error('Error loading user items:', error);
+        }
+    }
+    
+    hasAbility(effectValue) {
+        return this.userItems.some(item => item.type === 'ability' && item.effect === effectValue);
+    }
+    
+    async saveCoins() {
+        if (this.coinsCollected === 0) {
+            alert('Du hast noch keine Münzen gesammelt!');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/add_coins', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    coins: this.coinsCollected
+                })
+            });
+            
+            const data = await response.json();
+            if (data.error) {
+                alert('Fehler beim Speichern: ' + data.error);
+            } else {
+                document.getElementById('balance').textContent = data.balance;
+                alert(`${this.coinsCollected} Münzen gespeichert! Neue Balance: ${data.balance} 🪙`);
+                this.coinsCollected = 0;  // Reset collected coins
+            }
+        } catch (error) {
+            console.error('Error saving coins:', error);
+            alert('Es gab einen Fehler beim Speichern der Münzen.');
+        }
     }
 }
 
