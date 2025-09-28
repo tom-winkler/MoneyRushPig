@@ -32,11 +32,13 @@ import models
 User = models.create_user_model(db)
 ShopItem = models.create_shop_item_model(db)
 Purchase = models.create_purchase_model(db)
+Highscore = models.create_highscore_model(db)
 
 # Set models in the models module for importing
 models.User = User
 models.ShopItem = ShopItem
 models.Purchase = Purchase
+models.Highscore = Highscore
 
 with app.app_context():
     # Make sure to import the models here or their tables won't be created
@@ -53,7 +55,13 @@ def index():
         db.session.commit()
     
     user = db.session.get(User, session['user_id'])
-    return render_template('index.html', user_balance=user.balance if user else 0)
+    
+    # Get top 5 highscores for display
+    top_scores = db.session.query(Highscore).order_by(Highscore.score.desc()).limit(5).all()
+    
+    return render_template('index.html', 
+                         user_balance=user.balance if user else 0,
+                         top_scores=top_scores)
 
 @app.route('/add_coins', methods=['POST'])
 def add_coins():
@@ -149,6 +157,59 @@ def get_user_items():
     } for _, item in purchases]
     
     return jsonify({'items': items})
+
+@app.route('/save_highscore', methods=['POST'])
+def save_highscore():
+    """API endpoint to save a new highscore"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'No user session'}), 400
+    
+    try:
+        score = int(request.json.get('score', 0))
+        level = int(request.json.get('level', 1))
+        
+        # Validation
+        if score < 0 or level < 1:
+            return jsonify({'error': 'Invalid score or level'}), 400
+        if score > 999999:  # Reasonable upper limit
+            return jsonify({'error': 'Score too high'}), 400
+            
+        user = db.session.get(User, session['user_id'])
+        if not user:
+            return jsonify({'error': 'User not found'}), 404
+            
+        # Save highscore
+        highscore = Highscore(user_id=session['user_id'], score=score, level=level)
+        db.session.add(highscore)
+        db.session.commit()
+        
+        # Get user's best score and global rank
+        user_best = db.session.query(Highscore).filter_by(user_id=session['user_id']).order_by(Highscore.score.desc()).first()
+        
+        # Count how many scores are higher (to get rank)
+        rank = db.session.query(Highscore).filter(Highscore.score > score).count() + 1
+        
+        return jsonify({
+            'saved': True,
+            'personal_best': user_best.score if user_best else score,
+            'rank': rank
+        })
+        
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid input'}), 400
+
+@app.route('/get_highscores')
+def get_highscores():
+    """API endpoint to get highscores"""
+    top_scores = db.session.query(Highscore).order_by(Highscore.score.desc()).limit(10).all()
+    
+    scores_data = [{
+        'score': score.score,
+        'level': score.level,
+        'date': score.created_at.strftime('%d.%m.%Y')
+    } for score in top_scores]
+    
+    return jsonify({'highscores': scores_data})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

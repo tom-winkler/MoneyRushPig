@@ -6,6 +6,8 @@ class Game {
         this.gameOver = false;
         this.coinsCollected = 0;  // Track coins collected this session
         this.userItems = [];      // Purchased items from shop
+        this.level = 1;           // Current level
+        this.scoreToNextLevel = 100;  // Score needed for next level
         
         // Game objects
         this.pig = {
@@ -125,7 +127,9 @@ class Game {
     }
     
     spawnCoins() {
-        if (this.coins.length < 5) {
+        // More coins available at higher levels
+        const maxCoins = Math.min(5 + Math.floor(this.level / 3), 10);
+        if (this.coins.length < maxCoins) {
             this.coins.push({
                 x: Math.random() * (this.canvas.width - 30),
                 y: Math.random() * (this.canvas.height - 30),
@@ -137,17 +141,23 @@ class Game {
     }
     
     spawnObstacles() {
-        if (this.obstacles.length < 3) {
+        // Difficulty scaling: more obstacles and faster spawn rate at higher levels
+        const maxObstacles = Math.min(3 + Math.floor(this.level / 2), 8);
+        const spawnDelay = Math.max(2000 - (this.level * 100), 800);
+        
+        if (this.obstacles.length < maxObstacles) {
+            // Faster obstacles at higher levels
+            const baseSpeed = 2 + (this.level * 0.3);
             this.obstacles.push({
                 x: Math.random() * (this.canvas.width - 40),
                 y: Math.random() * (this.canvas.height - 40),
                 width: 40,
                 height: 40,
-                speedX: (Math.random() - 0.5) * 4,
-                speedY: (Math.random() - 0.5) * 4
+                speedX: (Math.random() - 0.5) * baseSpeed,
+                speedY: (Math.random() - 0.5) * baseSpeed
             });
         }
-        setTimeout(() => this.spawnObstacles(), 2000);
+        setTimeout(() => this.spawnObstacles(), spawnDelay);
     }
     
     update() {
@@ -254,6 +264,11 @@ class Game {
                 this.score += coinValue;
                 this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
+                document.getElementById('level').textContent = this.level;
+                
+                // Check for level progression
+                this.checkLevelUp();
+                
                 this.playCoinSound();
                 return false;
             }
@@ -383,6 +398,61 @@ class Game {
         ctx.restore();
     }
     
+    checkLevelUp() {
+        const newLevel = Math.floor(this.score / this.scoreToNextLevel) + 1;
+        if (newLevel > this.level) {
+            this.level = newLevel;
+            this.showLevelUpMessage();
+        }
+    }
+    
+    showLevelUpMessage() {
+        // Create temporary level up message
+        const levelUpDiv = document.createElement('div');
+        levelUpDiv.style.position = 'absolute';
+        levelUpDiv.style.top = '50%';
+        levelUpDiv.style.left = '50%';
+        levelUpDiv.style.transform = 'translate(-50%, -50%)';
+        levelUpDiv.style.fontSize = '24px';
+        levelUpDiv.style.fontWeight = 'bold';
+        levelUpDiv.style.color = '#ffff00';
+        levelUpDiv.style.backgroundColor = 'rgba(0, 0, 0, 0.8)';
+        levelUpDiv.style.padding = '10px';
+        levelUpDiv.style.borderRadius = '10px';
+        levelUpDiv.style.zIndex = '1000';
+        levelUpDiv.textContent = `Level ${this.level}!`;
+        
+        document.body.appendChild(levelUpDiv);
+        
+        // Remove after 2 seconds
+        setTimeout(() => {
+            document.body.removeChild(levelUpDiv);
+        }, 2000);
+    }
+    
+    async saveHighscore() {
+        try {
+            const response = await fetch('/save_highscore', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    score: this.score,
+                    level: this.level
+                })
+            });
+            
+            const data = await response.json();
+            if (data.saved) {
+                const message = `Highscore gespeichert!\nDeine beste Punktzahl: ${data.personal_best}\nGlobaler Rang: #${data.rank}`;
+                alert(message);
+            }
+        } catch (error) {
+            console.error('Error saving highscore:', error);
+        }
+    }
+    
     gameLoop() {
         this.update();
         this.draw();
@@ -392,11 +462,16 @@ class Game {
     endGame() {
         this.gameOver = true;
         document.getElementById('gameOver').style.display = 'block';
+        
+        // Save highscore when game ends
+        this.saveHighscore();
     }
     
     restartGame() {
         this.score = 0;
+        this.level = 1;
         document.getElementById('score').textContent = '0';
+        document.getElementById('level').textContent = '1';
         this.gameOver = false;
         document.getElementById('gameOver').style.display = 'none';
         
@@ -405,6 +480,7 @@ class Game {
         
         // Reset pig speed and reload items
         this.pig.speed = 5;
+        this.invulnerableUntil = 0;
         
         this.coins = [];
         this.obstacles = [];

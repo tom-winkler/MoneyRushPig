@@ -52,7 +52,22 @@ def create_purchase_model(db):
         __table_args__ = (db.UniqueConstraint('user_id', 'item_id', name='unique_user_item'),)
     return Purchase
 
+def create_highscore_model(db):
+    class Highscore(db.Model):
+        __tablename__ = 'highscores'
+        
+        id = db.Column(db.Integer, primary_key=True)
+        user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False)
+        score = db.Column(db.Integer, nullable=False)
+        level = db.Column(db.Integer, nullable=False, default=1)
+        created_at = db.Column(db.DateTime, default=datetime.utcnow)
+        
+        # Relationship to user
+        user = db.relationship('User', backref='highscores')
+    return Highscore
+
 # These will be set by main.py
 User = None
 ShopItem = None
 Purchase = None
+Highscore = None

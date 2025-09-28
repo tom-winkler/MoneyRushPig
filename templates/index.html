@@ -14,8 +14,11 @@
                 <h1 class="mb-4">Money Rush Pig</h1>
                 <div class="score-container mb-3">
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <h3>Score: <span id="score">0</span></h3>
+                        </div>
+                        <div class="col-md-3">
+                            <h3>Level: <span id="level">1</span></h3>
                         </div>
                         <div class="col-md-6">
                             <h3>Münzen: <span id="balance">{{ user_balance }}</span> 🪙</h3>
@@ -23,7 +26,8 @@
                     </div>
                     <div class="mt-2">
                         <a href="/shop" class="btn btn-success me-2">🛒 Shop</a>
-                        <button id="saveCoinsButton" class="btn btn-warning">💰 Münzen speichern</button>
+                        <button id="saveCoinsButton" class="btn btn-warning me-2">💰 Münzen speichern</button>
+                        <button id="highscoresButton" class="btn btn-info">🏆 Highscores</button>
                     </div>
                 </div>
                 <canvas id="gameCanvas" width="800" height="600"></canvas>
@@ -33,10 +37,60 @@
                 </div>
                 <div class="mt-3">
                     <p>Use arrow keys to move the pig and collect coins while avoiding obstacles!</p>
+                    <p><strong>Levels:</strong> Sammle 100 Punkte pro Level um aufzusteigen. Höhere Level = mehr Hindernisse und höhere Geschwindigkeit!</p>
+                </div>
+                
+                <!-- Highscores Modal -->
+                <div class="modal fade" id="highscoresModal" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">🏆 Top Highscores</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div id="highscoresList">
+                                    {% if top_scores %}
+                                        <table class="table table-dark table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Rang</th>
+                                                    <th>Score</th>
+                                                    <th>Level</th>
+                                                    <th>Datum</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for score in top_scores %}
+                                                <tr>
+                                                    <td>{{ loop.index }}</td>
+                                                    <td>{{ score.score }}</td>
+                                                    <td>{{ score.level }}</td>
+                                                    <td>{{ score.created_at.strftime('%d.%m.%Y') }}</td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    {% else %}
+                                        <p>Noch keine Highscores vorhanden. Sei der Erste!</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+    <script>
+        // Highscores button functionality
+        document.getElementById('highscoresButton').addEventListener('click', function() {
+            const modal = new bootstrap.Modal(document.getElementById('highscoresModal'));
+            modal.show();
+        });
+    </script>
 </body>
 </html>
