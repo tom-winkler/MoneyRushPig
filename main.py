@@ -61,13 +61,33 @@ def add_coins():
     if 'user_id' not in session:
         return jsonify({'error': 'No user session'}), 400
     
-    coins_earned = int(request.json.get('coins', 0))
-    user = db.session.get(User, session['user_id'])
-    if user:
-        user.balance += coins_earned
-        db.session.commit()
-        return jsonify({'balance': user.balance})
-    return jsonify({'error': 'User not found'}), 404
+    # Rate limiting: Only allow one coin save per 10 seconds per session
+    import time
+    current_time = time.time()
+    last_save_key = f'last_coin_save_{session["user_id"]}'
+    
+    if last_save_key in session:
+        time_since_last = current_time - session[last_save_key]
+        if time_since_last < 10:  # 10 second cooldown
+            return jsonify({'error': 'Please wait before saving coins again'}), 429
+    
+    try:
+        coins_earned = int(request.json.get('coins', 0))
+        # Security validation: limit coins per request and ensure positive
+        if coins_earned < 0:
+            return jsonify({'error': 'Invalid coin amount'}), 400
+        if coins_earned > 50:  # Reduced to 50 coins per save to prevent abuse
+            return jsonify({'error': 'Too many coins per request'}), 400
+            
+        user = db.session.get(User, session['user_id'])
+        if user:
+            user.balance += coins_earned
+            session[last_save_key] = current_time  # Update last save time
+            db.session.commit()
+            return jsonify({'balance': user.balance})
+        return jsonify({'error': 'User not found'}), 404
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid input'}), 400
 
 @app.route('/shop')
 def shop():
@@ -88,7 +108,10 @@ def buy_item():
     if 'user_id' not in session:
         return jsonify({'error': 'No user session'}), 400
     
-    item_id = int(request.json.get('item_id'))
+    try:
+        item_id = int(request.json.get('item_id'))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid item ID'}), 400
     user = db.session.get(User, session['user_id'])
     item = db.session.get(ShopItem, item_id)
     

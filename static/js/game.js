@@ -29,6 +29,13 @@ class Game {
         this.coinImg.src = '/static/assets/coin.svg';
         this.obstacleImg.src = '/static/assets/obstacle.svg';
         
+        // Current skin settings
+        this.currentSkin = 'default';
+        this.shieldActive = false;
+        this.magnetActive = false;
+        this.shieldHits = 0;  // Track shield usage
+        this.invulnerableUntil = 0;  // Invulnerability timestamp
+        
         // Setup audio
         this.setupAudio();
         
@@ -38,6 +45,13 @@ class Game {
         // Start game loop
         this.spawnCoins();
         this.spawnObstacles();
+        
+        // Load user items when game starts
+        this.loadUserItems().then(() => {
+            // Items are now loaded and applied
+            console.log('User items loaded successfully');
+        });
+        
         this.gameLoop();
 
         // Touch control variables
@@ -177,15 +191,64 @@ class Game {
                 obstacle.speedY *= -1;
             }
             
-            // Check collision with pig
-            if (this.checkCollision(this.pig, obstacle)) {
-                this.endGame();
+            // Check collision with pig (if not invulnerable)
+            if (this.checkCollision(this.pig, obstacle) && Date.now() > this.invulnerableUntil) {
+                // Check if shield is active and can absorb hit
+                if (this.shieldActive && this.shieldHits < 1) {
+                    this.shieldHits++;
+                    this.shieldActive = false; // Shield is used up
+                    this.invulnerableUntil = Date.now() + 2000; // 2 second invulnerability
+                    
+                    // Knock pig away from obstacle
+                    const dx = this.pig.x - obstacle.x;
+                    const dy = this.pig.y - obstacle.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance > 0) {
+                        this.pig.x += (dx / distance) * 30;
+                        this.pig.y += (dy / distance) * 30;
+                    }
+                    
+                    // Keep pig in bounds after knockback
+                    this.pig.x = Math.max(0, Math.min(this.canvas.width - this.pig.width, this.pig.x));
+                    this.pig.y = Math.max(0, Math.min(this.canvas.height - this.pig.height, this.pig.y));
+                } else {
+                    this.endGame();
+                }
             }
         });
         
-        // Check coin collisions
+        // Check coin collisions (including magnet effect)
         this.coins = this.coins.filter(coin => {
+            let collected = false;
+            
+            // Regular collision
             if (this.checkCollision(this.pig, coin)) {
+                collected = true;
+            }
+            // Magnet effect - attract coins within larger radius
+            else if (this.magnetActive) {
+                const pigCenterX = this.pig.x + this.pig.width / 2;
+                const pigCenterY = this.pig.y + this.pig.height / 2;
+                const coinCenterX = coin.x + coin.width / 2;
+                const coinCenterY = coin.y + coin.height / 2;
+                const distance = Math.sqrt((pigCenterX - coinCenterX) ** 2 + (pigCenterY - coinCenterY) ** 2);
+                
+                if (distance < 80) { // Magnet range
+                    // Move coin towards pig
+                    const dx = pigCenterX - coinCenterX;
+                    const dy = pigCenterY - coinCenterY;
+                    const moveSpeed = 3;
+                    coin.x += (dx / distance) * moveSpeed;
+                    coin.y += (dy / distance) * moveSpeed;
+                    
+                    // Check if close enough to collect
+                    if (distance < 30) {
+                        collected = true;
+                    }
+                }
+            }
+            
+            if (collected) {
                 // Check for double coins ability
                 const coinValue = this.hasAbility('2') ? 20 : 10;
                 this.score += coinValue;
@@ -208,8 +271,8 @@ class Game {
     draw() {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
-        // Draw pig
-        this.ctx.drawImage(this.pigImg, this.pig.x, this.pig.y, this.pig.width, this.pig.height);
+        // Draw pig with skin effects
+        this.drawPig();
         
         // Draw coins
         this.coins.forEach(coin => {
@@ -220,6 +283,104 @@ class Game {
         this.obstacles.forEach(obstacle => {
             this.ctx.drawImage(this.obstacleImg, obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         });
+    }
+    
+    drawPig() {
+        const ctx = this.ctx;
+        const pig = this.pig;
+        
+        // Save context for transformations
+        ctx.save();
+        
+        // Draw shield effect if active
+        if (this.shieldActive) {
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width/2 + 8, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        // Draw invulnerability effect
+        if (Date.now() < this.invulnerableUntil) {
+            const alpha = Math.sin(Date.now() / 100) * 0.5 + 0.5; // Flashing effect
+            ctx.fillStyle = `rgba(255, 255, 0, ${alpha * 0.3})`;
+            ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+        }
+        
+        // Apply skin-specific rendering
+        switch (this.currentSkin) {
+            case 'golden':
+                // Golden pig - add golden glow
+                ctx.shadowColor = '#ffd700';
+                ctx.shadowBlur = 10;
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.shadowBlur = 0;
+                // Add golden overlay
+                ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                break;
+                
+            case 'rainbow':
+                // Rainbow pig - create colorful effect
+                const gradient = ctx.createLinearGradient(pig.x, pig.y, pig.x + pig.width, pig.y + pig.height);
+                gradient.addColorStop(0, 'red');
+                gradient.addColorStop(0.16, 'orange');
+                gradient.addColorStop(0.33, 'yellow');
+                gradient.addColorStop(0.5, 'green');
+                gradient.addColorStop(0.66, 'blue');
+                gradient.addColorStop(0.83, 'indigo');
+                gradient.addColorStop(1, 'violet');
+                
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = gradient;
+                ctx.globalCompositeOperation = 'multiply';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                ctx.globalCompositeOperation = 'source-over';
+                break;
+                
+            case 'ninja':
+                // Ninja pig - dark with purple accents
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(75, 0, 130, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                break;
+                
+            case 'robot':
+                // Robot pig - metallic effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(192, 192, 192, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add circuit pattern
+                ctx.strokeStyle = '#00ffff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(pig.x + 10, pig.y + 15);
+                ctx.lineTo(pig.x + 40, pig.y + 15);
+                ctx.moveTo(pig.x + 10, pig.y + 35);
+                ctx.lineTo(pig.x + 40, pig.y + 35);
+                ctx.stroke();
+                break;
+                
+            default:
+                // Default pig
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                break;
+        }
+        
+        // Draw magnet effect if active
+        if (this.magnetActive) {
+            ctx.strokeStyle = '#ff6600';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width + 20, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        
+        // Restore context
+        ctx.restore();
     }
     
     gameLoop() {
@@ -266,6 +427,17 @@ class Game {
             if (speedBoost) {
                 this.pig.speed = Math.floor(this.pig.speed * parseFloat(speedBoost.effect));
             }
+            
+            // Check for skin items
+            const skinItem = this.userItems.find(item => item.type === 'skin');
+            if (skinItem) {
+                this.currentSkin = skinItem.effect;
+            }
+            
+            // Check for abilities
+            this.shieldActive = this.hasAbility('shield');
+            this.magnetActive = this.hasAbility('magnet');
+            this.shieldHits = 0;  // Reset shield hits when loading items
         } catch (error) {
             console.error('Error loading user items:', error);
         }
