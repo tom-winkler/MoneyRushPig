@@ -66,8 +66,26 @@ def create_highscore_model(db):
         user = db.relationship('User', backref='highscores')
     return Highscore
 
+def create_equipped_item_model(db):
+    class EquippedItem(db.Model):
+        __tablename__ = 'equipped_items'
+        
+        id = db.Column(db.Integer, primary_key=True)
+        user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False)
+        item_id = db.Column(db.Integer, db.ForeignKey('shop_items.id'), nullable=False)
+        equipped_at = db.Column(db.DateTime, default=datetime.utcnow)
+        
+        # Relationships
+        user = db.relationship('User', backref='equipped_items')
+        item = db.relationship('ShopItem', backref='equipped_by_users')
+        
+        # Unique constraint: user can only have one item of each type equipped
+        __table_args__ = (db.UniqueConstraint('user_id', 'item_id', name='unique_equipped_item'),)
+    return EquippedItem
+
 # These will be set by main.py
 User = None
 ShopItem = None
 Purchase = None
 Highscore = None
+EquippedItem = None

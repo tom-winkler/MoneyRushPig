@@ -37,6 +37,7 @@ class Game {
         this.magnetActive = false;
         this.shieldHits = 0;  // Track shield usage
         this.invulnerableUntil = 0;  // Invulnerability timestamp
+        this.magnetRange = 80;  // Default magnet range
         
         // Setup audio
         this.setupAudio();
@@ -243,7 +244,7 @@ class Game {
                 const coinCenterY = coin.y + coin.height / 2;
                 const distance = Math.sqrt((pigCenterX - coinCenterX) ** 2 + (pigCenterY - coinCenterY) ** 2);
                 
-                if (distance < 80) { // Magnet range
+                if (distance < this.magnetRange) { // Magnet range (80 normal, 120 pro)
                     // Move coin towards pig
                     const dx = pigCenterX - coinCenterX;
                     const dy = pigCenterY - coinCenterY;
@@ -259,8 +260,13 @@ class Game {
             }
             
             if (collected) {
-                // Check for double coins ability
-                const coinValue = this.hasAbility('2') ? 20 : 10;
+                // Check for coin multiplier abilities
+                let coinValue = 10;
+                if (this.hasAbility('5')) {
+                    coinValue = 50; // Mega-Münzen (5x)
+                } else if (this.hasAbility('2')) {
+                    coinValue = 20; // Doppelte Münzen (2x)
+                }
                 this.score += coinValue;
                 this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
@@ -375,6 +381,82 @@ class Game {
                 ctx.moveTo(pig.x + 10, pig.y + 35);
                 ctx.lineTo(pig.x + 40, pig.y + 35);
                 ctx.stroke();
+                break;
+                
+            case 'pirate':
+                // Pirate pig - dark with red bandana
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(139, 69, 19, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add eye patch
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(pig.x + 35, pig.y + 20, 8, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+                
+            case 'alien':
+                // Alien pig - green with glowing effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.3)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add glowing antennae
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(pig.x + 15, pig.y + 5);
+                ctx.lineTo(pig.x + 12, pig.y - 5);
+                ctx.moveTo(pig.x + 35, pig.y + 5);
+                ctx.lineTo(pig.x + 38, pig.y - 5);
+                ctx.stroke();
+                break;
+                
+            case 'vampire':
+                // Vampire pig - dark purple with cape effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(128, 0, 128, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add cape
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                ctx.beginPath();
+                ctx.arc(pig.x + pig.width/2, pig.y + pig.height, pig.width/2 + 10, Math.PI, 0);
+                ctx.fill();
+                break;
+                
+            case 'fire':
+                // Fire pig - red with flame particles
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(255, 69, 0, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add flame effect
+                const time = Date.now() / 100;
+                for (let i = 0; i < 5; i++) {
+                    const flameX = pig.x + Math.random() * pig.width;
+                    const flameY = pig.y + pig.height + Math.sin(time + i) * 10;
+                    ctx.fillStyle = i % 2 ? '#ff4500' : '#ff6347';
+                    ctx.beginPath();
+                    ctx.arc(flameX, flameY, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                break;
+                
+            case 'ice':
+                // Ice pig - blue with crystal effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(173, 216, 230, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Add ice crystals
+                ctx.strokeStyle = '#87ceeb';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 3; i++) {
+                    const crystalX = pig.x + 10 + i * 15;
+                    const crystalY = pig.y + 10;
+                    ctx.beginPath();
+                    ctx.moveTo(crystalX, crystalY);
+                    ctx.lineTo(crystalX + 5, crystalY - 8);
+                    ctx.lineTo(crystalX + 10, crystalY);
+                    ctx.stroke();
+                }
                 break;
                 
             default:
@@ -512,8 +594,11 @@ class Game {
             
             // Check for abilities
             this.shieldActive = this.hasAbility('shield');
-            this.magnetActive = this.hasAbility('magnet');
+            this.magnetActive = this.hasAbility('magnet') || this.hasAbility('magnet_pro');
             this.shieldHits = 0;  // Reset shield hits when loading items
+            
+            // Enhanced magnet range for pro version
+            this.magnetRange = this.hasAbility('magnet_pro') ? 120 : 80;
         } catch (error) {
             console.error('Error loading user items:', error);
         }

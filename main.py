@@ -33,12 +33,14 @@ User = models.create_user_model(db)
 ShopItem = models.create_shop_item_model(db)
 Purchase = models.create_purchase_model(db)
 Highscore = models.create_highscore_model(db)
+EquippedItem = models.create_equipped_item_model(db)
 
 # Set models in the models module for importing
 models.User = User
 models.ShopItem = ShopItem
 models.Purchase = Purchase
 models.Highscore = Highscore
+models.EquippedItem = EquippedItem
 
 with app.app_context():
     # Make sure to import the models here or their tables won't be created
@@ -144,19 +146,101 @@ def buy_item():
 
 @app.route('/get_user_items')
 def get_user_items():
-    """API endpoint to get user's purchased items for the game"""
+    """API endpoint to get user's equipped items for the game"""
     if 'user_id' not in session:
         return jsonify({'items': []})
     
-    purchases = db.session.query(Purchase, ShopItem).join(ShopItem).filter(Purchase.user_id == session['user_id']).all()
+    # Get equipped items only
+    equipped = db.session.query(EquippedItem, ShopItem).join(ShopItem).filter(EquippedItem.user_id == session['user_id']).all()
     items = [{
         'id': item.id,
         'name': item.name,
         'type': item.item_type,
         'effect': item.effect_value
-    } for _, item in purchases]
+    } for _, item in equipped]
     
     return jsonify({'items': items})
+
+@app.route('/equip_item', methods=['POST'])
+def equip_item():
+    """API endpoint to equip an item"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'No user session'}), 400
+    
+    try:
+        item_id = int(request.json.get('item_id'))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid item ID'}), 400
+        
+    # Check if user owns this item
+    purchase = Purchase.query.filter_by(user_id=session['user_id'], item_id=item_id).first()
+    if not purchase:
+        return jsonify({'error': 'Item not owned'}), 400
+    
+    item = db.session.get(ShopItem, item_id)
+    if not item:
+        return jsonify({'error': 'Item not found'}), 404
+    
+    # For skins and boosts, unequip other items of same type first
+    if item.item_type in ['skin', 'boost']:
+        # Remove existing equipped items of same type
+        existing = db.session.query(EquippedItem).join(ShopItem).filter(
+            EquippedItem.user_id == session['user_id'],
+            ShopItem.item_type == item.item_type
+        ).all()
+        for eq in existing:
+            db.session.delete(eq)
+    
+    # Check if already equipped
+    existing_eq = EquippedItem.query.filter_by(user_id=session['user_id'], item_id=item_id).first()
+    if not existing_eq:
+        # Equip the item
+        equipped_item = EquippedItem(user_id=session['user_id'], item_id=item_id)
+        db.session.add(equipped_item)
+        db.session.commit()
+        return jsonify({'equipped': True, 'message': f'{item.name} ausgerüstet!'})
+    else:
+        return jsonify({'error': 'Item already equipped'}), 400
+
+@app.route('/unequip_item', methods=['POST'])
+def unequip_item():
+    """API endpoint to unequip an item"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'No user session'}), 400
+    
+    try:
+        item_id = int(request.json.get('item_id'))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid item ID'}), 400
+        
+    # Find equipped item
+    equipped_item = EquippedItem.query.filter_by(user_id=session['user_id'], item_id=item_id).first()
+    if equipped_item:
+        item = db.session.get(ShopItem, item_id)
+        db.session.delete(equipped_item)
+        db.session.commit()
+        return jsonify({'unequipped': True, 'message': f'{item.name} abgelegt!'})
+    else:
+        return jsonify({'error': 'Item not equipped'}), 400
+
+@app.route('/inventory')
+def inventory():
+    """Show user's inventory with equip/unequip options"""
+    if 'user_id' not in session:
+        return redirect(url_for('index'))
+    
+    user = db.session.get(User, session['user_id'])
+    
+    # Get all purchased items
+    purchases = db.session.query(Purchase, ShopItem).join(ShopItem).filter(Purchase.user_id == session['user_id']).all()
+    
+    # Get equipped items
+    equipped_items = [eq.item_id for eq in EquippedItem.query.filter_by(user_id=session['user_id']).all()]
+    
+    return render_template('inventory.html', 
+                         user_balance=user.balance if user else 0,
+                         purchases=purchases,
+                         equipped_items=equipped_items)
 
 @app.route('/save_highscore', methods=['POST'])
 def save_highscore():
