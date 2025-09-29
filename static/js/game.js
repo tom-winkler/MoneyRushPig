@@ -417,6 +417,7 @@ class Game {
             this.pig.x = randomCoin.x;
             this.pig.y = randomCoin.y;
         }
+    }
     
     checkCollision(obj1, obj2) {
         return obj1.x < obj2.x + obj2.width &&
