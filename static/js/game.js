@@ -44,6 +44,7 @@ class Game {
         
         // Event listeners
         this.setupEventListeners();
+        this.setupTouchControls();
         
         // Start game loop
         this.spawnCoins();
@@ -122,9 +123,7 @@ class Game {
             this.restartGame();
         });
         
-        document.getElementById('saveCoinsButton').addEventListener('click', () => {
-            this.saveCoins();
-        });
+        // Auto-save coins removed - coins are now automatically added during gameplay
     }
     
     spawnCoins() {
@@ -271,6 +270,9 @@ class Game {
                 this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
                 document.getElementById('level').textContent = this.level;
+                
+                // Auto-add coins to balance
+                this.autoSaveCoins();
                 
                 // Check for level progression
                 this.checkLevelUp();
@@ -459,6 +461,114 @@ class Game {
                 }
                 break;
                 
+            case 'ninja':
+                // Ninja pig - dark with stealth effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                break;
+                
+            case 'zombie':
+                // Zombie pig - green and decaying
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(0, 128, 0, 0.5)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                break;
+                
+            case 'astronaut':
+                // Astronaut pig - white with helmet reflection
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Helmet reflection
+                ctx.fillStyle = 'rgba(173, 216, 230, 0.6)';
+                ctx.beginPath();
+                ctx.arc(pig.x + pig.width/2, pig.y + pig.height/3, 15, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+                
+            case 'viking':
+                // Viking pig - brown with horned helmet
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(139, 69, 19, 0.5)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Horns
+                ctx.fillStyle = '#8B4513';
+                ctx.beginPath();
+                ctx.arc(pig.x + 10, pig.y + 5, 4, 0, Math.PI * 2);
+                ctx.arc(pig.x + pig.width - 10, pig.y + 5, 4, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+                
+            case 'angel':
+                // Angel pig - white with golden halo
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Halo
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(pig.x + pig.width/2, pig.y - 5, 20, 0, Math.PI * 2);
+                ctx.stroke();
+                break;
+                
+            case 'devil':
+                // Devil pig - red with horns
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Devil horns
+                ctx.fillStyle = '#8B0000';
+                ctx.beginPath();
+                ctx.moveTo(pig.x + 12, pig.y + 5);
+                ctx.lineTo(pig.x + 8, pig.y - 8);
+                ctx.lineTo(pig.x + 16, pig.y + 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(pig.x + pig.width - 12, pig.y + 5);
+                ctx.lineTo(pig.x + pig.width - 8, pig.y - 8);
+                ctx.lineTo(pig.x + pig.width - 16, pig.y + 2);
+                ctx.fill();
+                break;
+                
+            case 'cowboy':
+                // Cowboy pig - brown with hat
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(139, 69, 19, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Cowboy hat
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(pig.x + 5, pig.y - 5, pig.width - 10, 8);
+                break;
+                
+            case 'detective':
+                // Detective pig - gray with magnifying glass effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(128, 128, 128, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Magnifying glass
+                ctx.strokeStyle = '#C0C0C0';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(pig.x + pig.width + 5, pig.y + pig.height/2, 8, 0, Math.PI * 2);
+                ctx.stroke();
+                break;
+                
+            case 'superhero':
+                // Superhero pig - cape effect
+                ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
+                ctx.fillStyle = 'rgba(0, 0, 255, 0.4)';
+                ctx.fillRect(pig.x, pig.y, pig.width, pig.height);
+                // Cape
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.6)';
+                ctx.beginPath();
+                ctx.moveTo(pig.x - 5, pig.y + 10);
+                ctx.lineTo(pig.x - 15, pig.y + pig.height + 10);
+                ctx.lineTo(pig.x + 5, pig.y + pig.height + 5);
+                ctx.fill();
+                break;
+                
             default:
                 // Default pig
                 ctx.drawImage(this.pigImg, pig.x, pig.y, pig.width, pig.height);
@@ -606,6 +716,36 @@ class Game {
     
     hasAbility(effectValue) {
         return this.userItems.some(item => item.type === 'ability' && item.effect === effectValue);
+    }
+    
+    async autoSaveCoins() {
+        // Auto-save coins during gameplay (rate limited)
+        const now = Date.now();
+        if (!this.lastCoinSave || now - this.lastCoinSave > 2000) { // Rate limit to once per 2 seconds
+            this.lastCoinSave = now;
+            const coinsToSave = Math.floor(this.coinsCollected);
+            if (coinsToSave > 0) {
+                try {
+                    const response = await fetch('/add_coins', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            coins: coinsToSave
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.balance !== undefined) {
+                        document.getElementById('balance').textContent = data.balance;
+                        this.coinsCollected = 0; // Reset collected coins counter
+                    }
+                } catch (error) {
+                    console.error('Error auto-saving coins:', error);
+                }
+            }
+        }
     }
     
     async saveCoins() {

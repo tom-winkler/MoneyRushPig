@@ -25,3 +25,53 @@ body {
     border-radius: 10px;
     text-align: center;
 }
+
+/* Mobile responsive design */
+@media (max-width: 768px) {
+    .container {
+        padding: 0 10px;
+    }
+    
+    h1 {
+        font-size: 1.8rem;
+    }
+    
+    h3 {
+        font-size: 1.2rem;
+    }
+    
+    .col-md-3, .col-md-6 {
+        margin-bottom: 10px;
+    }
+    
+    .btn {
+        margin-bottom: 5px;
+        font-size: 0.9rem;
+    }
+    
+    canvas {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 70vh;
+    }
+    
+    .modal-dialog {
+        margin: 1rem;
+    }
+}
+
+/* Touch-friendly buttons */
+.btn {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+/* Prevent text selection on touch */
+canvas {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
