@@ -197,15 +197,32 @@ class Game {
         
         // Update obstacles
         this.obstacles.forEach(obstacle => {
-            obstacle.x += obstacle.speedX;
-            obstacle.y += obstacle.speedY;
+            // Apply time effects on obstacle movement
+            let currentSpeedX = obstacle.speedX;
+            let currentSpeedY = obstacle.speedY;
             
-            // Bounce off walls
-            if (obstacle.x <= 0 || obstacle.x >= this.canvas.width - obstacle.width) {
-                obstacle.speedX *= -1;
+            // Time stop freezes all obstacles
+            if (this.timeStopActive) {
+                currentSpeedX = 0;
+                currentSpeedY = 0;
             }
-            if (obstacle.y <= 0 || obstacle.y >= this.canvas.height - obstacle.height) {
-                obstacle.speedY *= -1;
+            // Slowmo reduces obstacle speed by 70%
+            else if (this.slowmoActive) {
+                currentSpeedX *= 0.3;
+                currentSpeedY *= 0.3;
+            }
+            
+            obstacle.x += currentSpeedX;
+            obstacle.y += currentSpeedY;
+            
+            // Bounce off walls (only if not frozen)
+            if (!this.timeStopActive) {
+                if (obstacle.x <= 0 || obstacle.x >= this.canvas.width - obstacle.width) {
+                    obstacle.speedX *= -1;
+                }
+                if (obstacle.y <= 0 || obstacle.y >= this.canvas.height - obstacle.height) {
+                    obstacle.speedY *= -1;
+                }
             }
             
             // Check collision with pig (if not invulnerable)
@@ -325,6 +342,11 @@ class Game {
                 let coinValue = 10;
                 let multiplier = 1;
                 
+                // Special star coin worth more
+                if (coin.isStar) {
+                    coinValue = 100; // Star coins worth 10x base
+                }
+                
                 if (this.hasAbility('10')) {
                     multiplier *= 10; // Turbo-Münzen (10x)
                 }
@@ -335,7 +357,7 @@ class Game {
                     multiplier *= 2; // Doppelte Münzen (2x)
                 }
                 
-                coinValue = 10 * multiplier;
+                coinValue = coinValue * multiplier;
                 this.score += coinValue;
                 this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
@@ -352,7 +374,49 @@ class Game {
             }
             return true;
         });
+        
+        // Special ability effects
+        this.updateSpecialAbilities();
     }
+    
+    updateSpecialAbilities() {
+        // Coin rain spawns extra coins randomly
+        if (this.coinRainActive && Math.random() < 0.08) { // 8% chance per frame when coin rain active
+            if (this.coins.length < 15) { // Allow more coins during rain
+                this.coins.push({
+                    x: Math.random() * (this.canvas.width - 30),
+                    y: Math.random() * (this.canvas.height - 30),
+                    width: 30,
+                    height: 30
+                });
+            }
+        }
+        
+        // Lucky ability spawns random power-ups
+        if (this.luckyActive && Math.random() < 0.001) { // 0.1% chance per frame
+            this.score += 50; // Lucky bonus points
+            document.getElementById('score').textContent = this.score;
+        }
+        
+        // Star power spawns star coins worth more points
+        if (this.starPowerActive && Math.random() < 0.02) { // 2% chance per frame
+            if (this.coins.length < 12) {
+                this.coins.push({
+                    x: Math.random() * (this.canvas.width - 30),
+                    y: Math.random() * (this.canvas.height - 30),
+                    width: 30,
+                    height: 30,
+                    isStar: true // Special star coin
+                });
+            }
+        }
+        
+        // Teleport ability - chance to teleport to coins
+        if (this.teleportActive && this.coins.length > 0 && Math.random() < 0.005) {
+            const randomCoin = this.coins[Math.floor(Math.random() * this.coins.length)];
+            this.pig.x = randomCoin.x;
+            this.pig.y = randomCoin.y;
+        }
     
     checkCollision(obj1, obj2) {
         return obj1.x < obj2.x + obj2.width &&
@@ -372,9 +436,28 @@ class Game {
             this.drawClone();
         }
         
-        // Draw coins
+        // Draw coins with special effects
         this.coins.forEach(coin => {
-            this.ctx.drawImage(this.coinImg, coin.x, coin.y, coin.width, coin.height);
+            if (coin.isStar) {
+                // Draw star coin with sparkle effect
+                this.ctx.save();
+                this.ctx.shadowColor = '#FFD700';
+                this.ctx.shadowBlur = 15;
+                this.ctx.drawImage(this.coinImg, coin.x, coin.y, coin.width, coin.height);
+                
+                // Add golden overlay
+                this.ctx.fillStyle = 'rgba(255, 215, 0, 0.4)';
+                this.ctx.fillRect(coin.x, coin.y, coin.width, coin.height);
+                
+                // Add star symbol
+                this.ctx.fillStyle = '#FFFFFF';
+                this.ctx.font = 'bold 20px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText('⭐', coin.x + coin.width/2, coin.y + coin.height/2 + 6);
+                this.ctx.restore();
+            } else {
+                this.ctx.drawImage(this.coinImg, coin.x, coin.y, coin.width, coin.height);
+            }
         });
         
         // Draw obstacles with danger range
@@ -472,6 +555,54 @@ class Game {
             ctx.beginPath();
             ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width/2 + 8, 0, Math.PI * 2);
             ctx.stroke();
+        }
+        
+        // Draw aura effects BEFORE pig
+        if (this.fireAuraActive) {
+            ctx.shadowColor = '#FF4500';
+            ctx.shadowBlur = 20;
+            ctx.strokeStyle = '#FF6347';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width/2 + 15, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+        
+        if (this.iceAuraActive) {
+            ctx.shadowColor = '#87CEEB';
+            ctx.shadowBlur = 20;
+            ctx.strokeStyle = '#B0E0E6';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width/2 + 15, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+        
+        // Draw god mode effect
+        if (this.godModeActive) {
+            const time = Date.now() / 1000;
+            const alpha = Math.sin(time * 4) * 0.3 + 0.5; // Pulsing effect
+            ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, pig.width/2 + 25, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        // Draw rainbow trail effect
+        if (this.rainbowActive) {
+            const time = Date.now() / 500;
+            for (let i = 0; i < 3; i++) {
+                const radius = pig.width/2 + 10 + (i * 5);
+                const hue = (time * 50 + i * 120) % 360;
+                ctx.strokeStyle = `hsla(${hue}, 100%, 50%, 0.3)`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(pig.x + pig.width/2, pig.y + pig.height/2, radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
         }
         
         // Draw invulnerability effect
@@ -878,6 +1009,9 @@ class Game {
             // Create or remove clone based on ability
             this.updateClone();
             
+            // Update pig size based on mini/giant abilities
+            this.updatePigSize();
+            
             this.shieldHits = 0;  // Reset shield hits when loading items
             
             // Enhanced magnet range based on magnet type
@@ -949,6 +1083,32 @@ class Game {
         // Keep clone within bounds
         this.clone.x = Math.max(0, Math.min(this.canvas.width - this.clone.width, this.clone.x));
         this.clone.y = Math.max(0, Math.min(this.canvas.height - this.clone.height, this.clone.y));
+    }
+    
+    updatePigSize() {
+        // Reset to base size first
+        const baseWidth = 50;
+        const baseHeight = 50;
+        
+        if (this.giantActive) {
+            // Giant mode - double size
+            this.pig.width = baseWidth * 2;
+            this.pig.height = baseHeight * 2;
+        } else if (this.miniActive) {
+            // Mini mode - half size
+            this.pig.width = baseWidth * 0.5;
+            this.pig.height = baseHeight * 0.5;
+        } else {
+            // Normal size
+            this.pig.width = baseWidth;
+            this.pig.height = baseHeight;
+        }
+        
+        // Update clone size to match if it exists
+        if (this.clone) {
+            this.clone.width = this.pig.width;
+            this.clone.height = this.pig.height;
+        }
     }
     
     async autoSaveCoins() {
