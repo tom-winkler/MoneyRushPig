@@ -181,12 +181,12 @@ def equip_item():
     if not item:
         return jsonify({'error': 'Item not found'}), 404
     
-    # For skins and boosts, unequip other items of same type first
-    if item.item_type in ['skin', 'boost']:
-        # Remove existing equipped items of same type
+    # For skins only, unequip other skins (but allow multiple abilities and boosts)
+    if item.item_type == 'skin':
+        # Remove existing equipped skins
         existing = db.session.query(EquippedItem).join(ShopItem).filter(
             EquippedItem.user_id == session['user_id'],
-            ShopItem.item_type == item.item_type
+            ShopItem.item_type == 'skin'
         ).all()
         for eq in existing:
             db.session.delete(eq)

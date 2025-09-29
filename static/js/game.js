@@ -202,25 +202,76 @@ class Game {
             
             // Check collision with pig (if not invulnerable)
             if (this.checkCollision(this.pig, obstacle) && Date.now() > this.invulnerableUntil) {
-                // Check if shield is active and can absorb hit
-                if (this.shieldActive && this.shieldHits < 1) {
+                
+                // God mode makes you invulnerable
+                if (this.godModeActive) {
+                    return; // No collision damage in god mode
+                }
+                
+                // Phase ability lets you walk through obstacles temporarily
+                if (this.phaseActive && Math.random() < 0.5) {
+                    return; // 50% chance to phase through
+                }
+                
+                // Fire aura destroys obstacles
+                if (this.fireAuraActive) {
+                    const index = this.obstacles.indexOf(obstacle);
+                    if (index > -1) {
+                        this.obstacles.splice(index, 1);
+                    }
+                    return;
+                }
+                
+                // Ice aura freezes obstacles
+                if (this.iceAuraActive) {
+                    obstacle.speedX = 0;
+                    obstacle.speedY = 0;
+                }
+                
+                // Tornado destroys obstacles
+                if (this.tornadoActive) {
+                    const index = this.obstacles.indexOf(obstacle);
+                    if (index > -1) {
+                        this.obstacles.splice(index, 1);
+                    }
+                    return;
+                }
+                
+                // Jump ability - chance to jump over obstacles
+                if (this.jumpActive && Math.random() < 0.3) {
+                    return; // 30% chance to jump over
+                }
+                
+                // Check for shield (enhanced shield can take more hits)
+                const maxShieldHits = this.hasAbility('shield_pro') ? 5 : 2;
+                if (this.shieldActive && this.shieldHits < maxShieldHits) {
                     this.shieldHits++;
-                    this.shieldActive = false; // Shield is used up
-                    this.invulnerableUntil = Date.now() + 2000; // 2 second invulnerability
+                    this.invulnerableUntil = Date.now() + 2000; // 2 seconds invulnerability
                     
-                    // Knock pig away from obstacle
+                    // Shield knockback effect
+                    const knockbackDistance = 50;
                     const dx = this.pig.x - obstacle.x;
                     const dy = this.pig.y - obstacle.y;
-                    const distance = Math.sqrt(dx * dx + dy * dy);
-                    if (distance > 0) {
-                        this.pig.x += (dx / distance) * 30;
-                        this.pig.y += (dy / distance) * 30;
-                    }
+                    const distance = Math.sqrt(dx * dx + dy * dy) || 1;
                     
-                    // Keep pig in bounds after knockback
+                    this.pig.x += (dx / distance) * knockbackDistance;
+                    this.pig.y += (dy / distance) * knockbackDistance;
+                    
+                    // Keep pig within bounds after knockback
                     this.pig.x = Math.max(0, Math.min(this.canvas.width - this.pig.width, this.pig.x));
                     this.pig.y = Math.max(0, Math.min(this.canvas.height - this.pig.height, this.pig.y));
+                    
+                    // Heal ability regenerates shield
+                    if (this.healActive && Math.random() < 0.1) {
+                        this.shieldHits = Math.max(0, this.shieldHits - 1);
+                    }
                 } else {
+                    // Invisibility gives one last chance
+                    if (this.invisibleActive && Math.random() < 0.3) {
+                        this.invulnerableUntil = Date.now() + 3000; // 3 seconds invisibility
+                        return;
+                    }
+                    
                     this.endGame();
                 }
             }
@@ -258,13 +309,21 @@ class Game {
             }
             
             if (collected) {
-                // Check for coin multiplier abilities
+                // Check for coin multiplier abilities (stack them!)
                 let coinValue = 10;
-                if (this.hasAbility('5')) {
-                    coinValue = 50; // Mega-Münzen (5x)
-                } else if (this.hasAbility('2')) {
-                    coinValue = 20; // Doppelte Münzen (2x)
+                let multiplier = 1;
+                
+                if (this.hasAbility('10')) {
+                    multiplier *= 10; // Turbo-Münzen (10x)
                 }
+                if (this.hasAbility('5')) {
+                    multiplier *= 5; // Mega-Münzen (5x)
+                }
+                if (this.hasAbility('2')) {
+                    multiplier *= 2; // Doppelte Münzen (2x)
+                }
+                
+                coinValue = 10 * multiplier;
                 this.score += coinValue;
                 this.coinsCollected += (coinValue / 10);  // Track actual coins collected
                 document.getElementById('score').textContent = this.score;
@@ -718,11 +777,12 @@ class Game {
             const data = await response.json();
             this.userItems = data.items || [];
             
-            // Apply any speed boost effects
-            const speedBoost = this.userItems.find(item => item.type === 'boost');
-            if (speedBoost) {
-                this.pig.speed = Math.floor(this.pig.speed * parseFloat(speedBoost.effect));
-            }
+            // Apply all speed boost effects (stack them!)
+            let speedMultiplier = 1;
+            this.userItems.filter(item => item.type === 'boost').forEach(boost => {
+                speedMultiplier *= parseFloat(boost.effect);
+            });
+            this.pig.speed = Math.floor(5 * speedMultiplier); // Base speed 5
             
             // Check for skin items
             const skinItem = this.userItems.find(item => item.type === 'skin');
@@ -730,13 +790,40 @@ class Game {
                 this.currentSkin = skinItem.effect;
             }
             
-            // Check for abilities
-            this.shieldActive = this.hasAbility('shield');
-            this.magnetActive = this.hasAbility('magnet') || this.hasAbility('magnet_pro');
+            // Check for abilities - multiple can be active
+            this.shieldActive = this.hasAbility('shield') || this.hasAbility('shield_pro');
+            this.magnetActive = this.hasAbility('magnet') || this.hasAbility('magnet_pro') || this.hasAbility('magnet_max');
+            this.godModeActive = this.hasAbility('god_mode');
+            this.timeStopActive = this.hasAbility('time_stop');
+            this.jumpActive = this.hasAbility('jump');
+            this.healActive = this.hasAbility('heal');
+            this.phaseActive = this.hasAbility('phase');
+            this.giantActive = this.hasAbility('giant');
+            this.miniActive = this.hasAbility('mini');
+            this.fireAuraActive = this.hasAbility('fire_aura');
+            this.iceAuraActive = this.hasAbility('ice_aura');
+            this.invisibleActive = this.hasAbility('invisible');
+            this.tornadoActive = this.hasAbility('tornado');
+            this.cloneActive = this.hasAbility('clone');
+            this.rainbowActive = this.hasAbility('rainbow');
+            this.starPowerActive = this.hasAbility('star_power');
+            this.coinRainActive = this.hasAbility('coin_rain');
+            this.slowmoActive = this.hasAbility('slowmo');
+            this.luckyActive = this.hasAbility('lucky');
+            this.teleportActive = this.hasAbility('teleport');
+            
             this.shieldHits = 0;  // Reset shield hits when loading items
             
-            // Enhanced magnet range for pro version
-            this.magnetRange = this.hasAbility('magnet_pro') ? 120 : 80;
+            // Enhanced magnet range based on magnet type
+            if (this.hasAbility('magnet_max')) {
+                this.magnetRange = 200; // Pulls all coins on screen
+            } else if (this.hasAbility('magnet_pro')) {
+                this.magnetRange = 120; // Pro version
+            } else if (this.hasAbility('magnet')) {
+                this.magnetRange = 80; // Normal version
+            } else {
+                this.magnetRange = 0;
+            }
         } catch (error) {
             console.error('Error loading user items:', error);
         }
