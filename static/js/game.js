@@ -39,6 +39,11 @@ class Game {
         this.invulnerableUntil = 0;  // Invulnerability timestamp
         this.magnetRange = 80;  // Default magnet range
         
+        // Clone/Doppelgänger system
+        this.clone = null;  // Will be created when clone ability is active
+        this.cloneTrail = [];  // Trail of positions for clone to follow
+        this.cloneActive = false;
+        
         // Setup audio
         this.setupAudio();
         
@@ -168,6 +173,9 @@ class Game {
         if (this.keys['ArrowUp']) this.pig.y -= this.pig.speed;
         if (this.keys['ArrowDown']) this.pig.y += this.pig.speed;
         
+        // Update clone movement
+        this.updateCloneMovement();
+        
         // Handle touch movement
         if (this.touchActive) {
             const dx = this.touchTarget.x - (this.pig.x + this.pig.width/2);
@@ -281,8 +289,12 @@ class Game {
         this.coins = this.coins.filter(coin => {
             let collected = false;
             
-            // Regular collision
+            // Regular collision with main pig
             if (this.checkCollision(this.pig, coin)) {
+                collected = true;
+            }
+            // Check collision with clone
+            else if (this.clone && this.checkCollision(this.clone, coin)) {
                 collected = true;
             }
             // Magnet effect - attract coins within larger radius
@@ -355,6 +367,11 @@ class Game {
         // Draw pig with skin effects
         this.drawPig();
         
+        // Draw clone if active
+        if (this.clone) {
+            this.drawClone();
+        }
+        
         // Draw coins
         this.coins.forEach(coin => {
             this.ctx.drawImage(this.coinImg, coin.x, coin.y, coin.width, coin.height);
@@ -395,6 +412,52 @@ class Game {
         });
     }
     
+    drawClone() {
+        const ctx = this.ctx;
+        const clone = this.clone;
+        
+        // Save context for transformations
+        ctx.save();
+        
+        // Make clone semi-transparent
+        ctx.globalAlpha = clone.alpha;
+        
+        // Add blue tint to distinguish from main pig
+        ctx.filter = 'hue-rotate(240deg) brightness(0.8)';
+        
+        // Draw the clone pig
+        if (this.currentSkin === 'golden') {
+            // Golden clone with blue tint
+            ctx.fillStyle = '#4169E1'; // Royal blue instead of gold
+            ctx.fillRect(clone.x, clone.y, clone.width, clone.height);
+        } else if (this.currentSkin === 'rainbow') {
+            // Rainbow clone with darker colors
+            const gradient = ctx.createLinearGradient(clone.x, clone.y, clone.x + clone.width, clone.y + clone.height);
+            gradient.addColorStop(0, '#1e3a8a');
+            gradient.addColorStop(0.2, '#7c3aed');
+            gradient.addColorStop(0.4, '#db2777');
+            gradient.addColorStop(0.6, '#ea580c');
+            gradient.addColorStop(0.8, '#ca8a04');
+            gradient.addColorStop(1, '#16a34a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(clone.x, clone.y, clone.width, clone.height);
+        } else {
+            // Default clone - blue-tinted pig image
+            ctx.drawImage(this.pigImg, clone.x, clone.y, clone.width, clone.height);
+        }
+        
+        // Add clone indicator (small "C" text)
+        ctx.globalAlpha = 0.8;
+        ctx.filter = 'none';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 12px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('C', clone.x + clone.width/2, clone.y - 5);
+        
+        // Restore context
+        ctx.restore();
+    }
+
     drawPig() {
         const ctx = this.ctx;
         const pig = this.pig;
@@ -812,6 +875,9 @@ class Game {
             this.luckyActive = this.hasAbility('lucky');
             this.teleportActive = this.hasAbility('teleport');
             
+            // Create or remove clone based on ability
+            this.updateClone();
+            
             this.shieldHits = 0;  // Reset shield hits when loading items
             
             // Enhanced magnet range based on magnet type
@@ -831,6 +897,58 @@ class Game {
     
     hasAbility(effectValue) {
         return this.userItems.some(item => item.type === 'ability' && item.effect === effectValue);
+    }
+    
+    updateClone() {
+        if (this.cloneActive && !this.clone) {
+            // Create clone when ability becomes active
+            this.clone = {
+                x: this.pig.x - 60,  // Start behind the main pig
+                y: this.pig.y,
+                width: this.pig.width,
+                height: this.pig.height,
+                targetX: this.pig.x,
+                targetY: this.pig.y,
+                alpha: 0.7  // Semi-transparent
+            };
+            this.cloneTrail = [];  // Reset trail
+        } else if (!this.cloneActive && this.clone) {
+            // Remove clone when ability is disabled
+            this.clone = null;
+            this.cloneTrail = [];
+        }
+    }
+    
+    updateCloneMovement() {
+        if (!this.clone) return;
+        
+        // Add current pig position to trail
+        this.cloneTrail.push({ x: this.pig.x, y: this.pig.y, timestamp: Date.now() });
+        
+        // Keep trail length reasonable (30 positions max)
+        if (this.cloneTrail.length > 30) {
+            this.cloneTrail.shift();
+        }
+        
+        // Clone follows trail with delay (follow position from 15 frames ago)
+        if (this.cloneTrail.length > 15) {
+            const targetPos = this.cloneTrail[this.cloneTrail.length - 15];
+            
+            // Smooth movement towards target
+            const dx = targetPos.x - this.clone.x;
+            const dy = targetPos.y - this.clone.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance > 2) {
+                const speed = Math.min(4, distance * 0.1);
+                this.clone.x += (dx / distance) * speed;
+                this.clone.y += (dy / distance) * speed;
+            }
+        }
+        
+        // Keep clone within bounds
+        this.clone.x = Math.max(0, Math.min(this.canvas.width - this.clone.width, this.clone.x));
+        this.clone.y = Math.max(0, Math.min(this.canvas.height - this.clone.height, this.clone.y));
     }
     
     async autoSaveCoins() {
