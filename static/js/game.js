@@ -44,7 +44,6 @@ class Game {
         
         // Event listeners
         this.setupEventListeners();
-        this.setupTouchControls();
         
         // Start game loop
         this.spawnCoins();
@@ -302,8 +301,37 @@ class Game {
             this.ctx.drawImage(this.coinImg, coin.x, coin.y, coin.width, coin.height);
         });
         
-        // Draw obstacles
+        // Draw obstacles with danger range
         this.obstacles.forEach(obstacle => {
+            // Draw danger range indicator first (behind obstacle)
+            const centerX = obstacle.x + obstacle.width / 2;
+            const centerY = obstacle.y + obstacle.height / 2;
+            const dangerRange = Math.max(obstacle.width, obstacle.height) * 0.9; // Range indicator
+            
+            // Save canvas state
+            this.ctx.save();
+            
+            // Draw range area (semi-transparent)
+            this.ctx.globalAlpha = 0.15;
+            this.ctx.fillStyle = '#ff6666';
+            this.ctx.beginPath();
+            this.ctx.arc(centerX, centerY, dangerRange, 0, Math.PI * 2);
+            this.ctx.fill();
+            
+            // Draw range border (more visible)
+            this.ctx.globalAlpha = 0.4;
+            this.ctx.strokeStyle = '#ff4444';
+            this.ctx.lineWidth = 2;
+            this.ctx.setLineDash([5, 5]); // Dashed line
+            this.ctx.beginPath();
+            this.ctx.arc(centerX, centerY, dangerRange, 0, Math.PI * 2);
+            this.ctx.stroke();
+            this.ctx.setLineDash([]); // Reset dash
+            
+            // Restore canvas state
+            this.ctx.restore();
+            
+            // Draw the actual obstacle on top
             this.ctx.drawImage(this.obstacleImg, obstacle.x, obstacle.y, obstacle.width, obstacle.height);
         });
     }
