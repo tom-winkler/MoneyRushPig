@@ -15,7 +15,7 @@ def create_user_model(db):
         __tablename__ = 'users'
         
         id = db.Column(db.String(36), primary_key=True)  # UUID string
-        balance = db.Column(db.Integer, default=0, nullable=False)
+        balance = db.Column(db.BigInteger, default=0, nullable=False)
         created_at = db.Column(db.DateTime, default=datetime.utcnow)
         
         # Relationship to purchases
