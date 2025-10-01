@@ -148,7 +148,11 @@ def buy_item():
 def get_user_items():
     """API endpoint to get user's equipped items for the game"""
     if 'user_id' not in session:
-        return jsonify({'items': []})
+        return jsonify({'items': [], 'balance': 0})
+    
+    # Get user balance
+    user = db.session.get(User, session['user_id'])
+    balance = user.balance if user else 0
     
     # Get equipped items only
     equipped = db.session.query(EquippedItem, ShopItem).join(ShopItem).filter(EquippedItem.user_id == session['user_id']).all()
@@ -159,7 +163,7 @@ def get_user_items():
         'effect': item.effect_value
     } for _, item in equipped]
     
-    return jsonify({'items': items})
+    return jsonify({'items': items, 'balance': balance})
 
 @app.route('/equip_item', methods=['POST'])
 def equip_item():

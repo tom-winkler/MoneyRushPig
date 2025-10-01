@@ -972,6 +972,14 @@ class Game {
             const data = await response.json();
             this.userItems = data.items || [];
             
+            // Update balance display if available
+            if (data.balance !== undefined) {
+                const balanceElement = document.getElementById('balance');
+                if (balanceElement) {
+                    balanceElement.textContent = data.balance.toLocaleString('de-DE');
+                }
+            }
+            
             // Apply all speed boost effects (stack them!)
             let speedMultiplier = 1;
             this.userItems.filter(item => item.type === 'boost').forEach(boost => {
